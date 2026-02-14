@@ -12,7 +12,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const siteUrl = "https://fitchat.ai.kr";
+const siteUrl = "https://fitchat-landing.vercel.app";
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
