@@ -169,6 +169,137 @@ function Navbar() {
 }
 
 /* ============================================================
+   CHATBOT
+   ============================================================ */
+interface ChatMessage {
+  role: "user" | "ai";
+  text: string;
+  time: string;
+}
+
+function Chatbot() {
+  const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    { role: "ai", text: "안녕하세요! FitChat 상담 봇입니다.\n궁금한 점이 있으시면 편하게 물어보세요.", time: new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" }) },
+  ]);
+  const [input, setInput] = useState("");
+  const [typing, setTyping] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const sessionId = useRef(`s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, typing]);
+
+  const sendMessage = async () => {
+    const msg = input.trim();
+    if (!msg || typing) return;
+
+    const now = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+    setMessages((prev) => [...prev, { role: "user", text: msg, time: now }]);
+    setInput("");
+    setTyping(true);
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: msg, sessionId: sessionId.current }),
+      });
+      const data = await res.json();
+      const aiTime = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+      setMessages((prev) => [...prev, { role: "ai", text: data.response || "죄송합니다. 잠시 후 다시 시도해주세요.", time: aiTime }]);
+    } catch {
+      const aiTime = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+      setMessages((prev) => [...prev, { role: "ai", text: "네트워크 오류가 발생했습니다. 잠시 후 다시 시도해주세요.", time: aiTime }]);
+    } finally {
+      setTyping(false);
+    }
+  };
+
+  return (
+    <>
+      {/* 플로팅 버튼 */}
+      <button
+        onClick={() => setOpen(!open)}
+        className="fixed bottom-6 right-6 z-50 w-14 h-14 rounded-full bg-[#13ec92] text-black flex items-center justify-center shadow-lg shadow-[#13ec92]/30 hover:bg-[#10d983] transition-all hover:scale-105"
+      >
+        {open ? (
+          <svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" /></svg>
+        ) : (
+          <svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" /></svg>
+        )}
+      </button>
+
+      {/* 채팅 창 */}
+      {open && (
+        <div className="fixed bottom-24 right-6 z-50 w-[360px] max-h-[520px] flex flex-col rounded-2xl border border-white/10 overflow-hidden shadow-2xl"
+          style={{ background: "rgba(17,17,17,0.97)" }}
+        >
+          {/* 헤더 */}
+          <div className="flex items-center gap-3 px-5 py-4 border-b border-white/10 bg-black/40">
+            <div className="w-9 h-9 rounded-full bg-[#13ec92]/20 flex items-center justify-center text-[#13ec92] text-lg font-bold">F</div>
+            <div>
+              <p className="text-sm font-bold text-white">FitChat 상담봇</p>
+              <p className="text-xs text-[#13ec92]">온라인</p>
+            </div>
+          </div>
+
+          {/* 메시지 영역 */}
+          <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3 min-h-[320px] max-h-[360px]">
+            {messages.map((m, i) => (
+              <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                <div className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
+                  m.role === "user"
+                    ? "bg-[#13ec92] text-black rounded-br-md"
+                    : "bg-white/10 text-white/90 rounded-bl-md"
+                }`}>
+                  {m.text}
+                  <div className={`text-[10px] mt-1 ${m.role === "user" ? "text-black/40" : "text-white/30"}`}>{m.time}</div>
+                </div>
+              </div>
+            ))}
+            {typing && (
+              <div className="flex justify-start">
+                <div className="bg-white/10 rounded-2xl rounded-bl-md px-4 py-3 flex gap-1">
+                  <span className="w-2 h-2 bg-white/40 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
+                  <span className="w-2 h-2 bg-white/40 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
+                  <span className="w-2 h-2 bg-white/40 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+                </div>
+              </div>
+            )}
+            <div ref={bottomRef} />
+          </div>
+
+          {/* 입력 영역 */}
+          <div className="px-4 py-3 border-t border-white/10 bg-black/40">
+            <form
+              onSubmit={(e) => { e.preventDefault(); sendMessage(); }}
+              className="flex gap-2"
+            >
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="메시지를 입력하세요..."
+                className="flex-1 h-10 bg-white/5 border border-white/10 rounded-xl px-4 text-sm text-white placeholder:text-white/30 outline-none focus:border-[#13ec92]/50"
+              />
+              <button
+                type="submit"
+                disabled={typing || !input.trim()}
+                className="h-10 w-10 rounded-xl bg-[#13ec92] text-black flex items-center justify-center hover:bg-[#10d983] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                <svg width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" /></svg>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/* ============================================================
    MAIN PAGE
    ============================================================ */
 export default function Home() {
@@ -219,9 +350,9 @@ export default function Home() {
   ];
 
   const plans = [
-    { name: "Basic", price: "50,000", desc: "소규모 센터", features: ["회원 100명", "기본 스케줄 관리", "결제 관리", "이메일 알림"], popular: false },
-    { name: "Standard", price: "90,000", desc: "성장하는 센터", features: ["회원 300명", "AI 운동 일지", "자동 정기결제", "카카오톡 알림", "매출 대시보드"], popular: true },
-    { name: "Premium", price: "150,000", desc: "대형 센터 & 프랜차이즈", features: ["회원 무제한", "멀티 센터 관리", "API 연동", "전담 매니저", "커스텀 리포트"], popular: false },
+    { name: "Basic", desc: "소규모 센터", features: ["회원 100명", "기본 스케줄 관리", "결제 관리", "이메일 알림"], popular: false },
+    { name: "Standard", desc: "성장하는 센터", features: ["회원 300명", "AI 운동 일지", "자동 정기결제", "카카오톡 알림", "매출 대시보드"], popular: true },
+    { name: "Premium", desc: "대형 센터 & 프랜차이즈", features: ["회원 무제한", "멀티 센터 관리", "API 연동", "전담 매니저", "커스텀 리포트"], popular: false },
   ];
 
   const jsonLd = {
@@ -231,12 +362,12 @@ export default function Home() {
     applicationCategory: "BusinessApplication",
     operatingSystem: "Web",
     description: "회원관리, 자동결제, AI 운동일지, 스케줄 관리까지. 피트니스 센터 운영에 필요한 모든 것을 하나의 플랫폼에서.",
-    url: "https://fitchat.ai.kr",
+    url: "https://fitchat-landing.vercel.app",
     offers: {
-      "@type": "AggregateOffer",
+      "@type": "Offer",
       priceCurrency: "KRW",
-      lowPrice: "50000",
-      highPrice: "150000",
+      price: "0",
+      description: "현재 무료 이용 가능",
     },
     aggregateRating: {
       "@type": "AggregateRating",
@@ -261,7 +392,7 @@ export default function Home() {
         </div>
 
         <div className="relative z-10 text-center max-w-4xl">
-          <Badge variant="outline" className="mb-6 border-[#13ec92]/30 text-[#13ec92] px-4 py-1.5 text-sm">
+          <Badge variant="outline" className="mb-6 border-[#13ec92]/30 text-[#13ec92] px-5 py-2 text-base">
             대표의 노하우가 담긴, 진짜 시스템
           </Badge>
 
@@ -421,7 +552,7 @@ export default function Home() {
             <h2 className="text-3xl md:text-5xl font-bold mb-4">
               센터 규모에 맞는 플랜
             </h2>
-            <p className="text-white/50">모든 플랜 자료 신청 가능</p>
+            <p className="text-white/50">현재 모든 플랜 무료로 이용 가능</p>
           </div>
 
           <div className="grid md:grid-cols-3 gap-6">
@@ -442,8 +573,7 @@ export default function Home() {
                 <h3 className="text-xl font-bold mb-1">{p.name}</h3>
                 <p className="text-sm text-white/40 mb-6">{p.desc}</p>
                 <div className="mb-6">
-                  <span className="text-4xl font-black">₩{p.price}</span>
-                  <span className="text-white/40 text-sm">/월</span>
+                  <span className="text-4xl font-black text-[#13ec92]">무료</span>
                 </div>
                 <ul className="space-y-3 mb-8">
                   {p.features.map((f, j) => (
@@ -546,6 +676,9 @@ export default function Home() {
           </div>
         </div>
       </footer>
+
+      {/* ===== CHATBOT ===== */}
+      <Chatbot />
 
       {/* ===== 자료 신청 모달 ===== */}
       {showForm && (

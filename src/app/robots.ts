@@ -6,6 +6,6 @@ export default function robots(): MetadataRoute.Robots {
       userAgent: "*",
       allow: "/",
     },
-    sitemap: "https://fitchat.ai.kr/sitemap.xml",
+    sitemap: "https://fitchat-landing.vercel.app/sitemap.xml",
   };
 }

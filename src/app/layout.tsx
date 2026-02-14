@@ -79,6 +79,12 @@ export const metadata: Metadata = {
     shortcut: "/favicon.ico",
     apple: [{ url: "/apple-touch-icon.png", sizes: "180x180" }],
   },
+  verification: {
+    google: "google3dd771c88c180a36",
+    other: {
+      "naver-site-verification": "f9773b7223a0ccc88c36237e083e03d1bb3c93b7",
+    },
+  },
   category: "technology",
 };
 
